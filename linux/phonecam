@@ -1,0 +1,15 @@
+#!/bin/sh
+# Usage: phonecam <phone-ip> <pin>    (Ctrl+C to stop)
+[ $# -eq 2 ] || { echo "usage: phonecam <phone-ip> <pin>" >&2; exit 2; }
+dev=${PHONECAM_DEV:-/dev/video10}
+[ -w "$dev" ] || { echo "$dev is missing or not writable. Run: sudo modprobe v4l2loopback video_nr=10 card_label=PhoneCam exclusive_caps=1" >&2; exit 1; }
+trap 'exit 0' INT TERM
+while :; do
+    ffmpeg -hide_banner -loglevel warning -nostdin \
+        -fflags nobuffer -flags low_delay -rw_timeout 5000000 -use_wallclock_as_timestamps 1 \
+        -f mpjpeg -i "http://$1:8080/video?pin=$2" \
+        -vf 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p' \
+        -f v4l2 "$dev"
+    echo "Disconnected, retrying in 2s..." >&2
+    sleep 2
+done
